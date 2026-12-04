@@ -1,0 +1,209 @@
+documentacao_tratador = {
+    "funcoes": {
+        "aplicar_tratamento": {
+            "descricao": (
+                "Função principal (roteador) do módulo. Aceita instruções em dict ou string JSON, "
+                "identifica o alvo e o tipo do dado ('string', 'lista' ou 'dict') e delega para a "
+                "função especializada correspondente."
+            ),
+            "parametros_funcao": {
+                "instrucoes": {
+                    "tipo": "dict | str (JSON)",
+                    "obrigatorio": True,
+                    "descricao": (
+                        "Dicionário ou string JSON contendo as regras de transformação e, opcionalmente, "
+                        "as chaves 'dado', 'opcoes' e 'tipo'."
+                    ),
+                },
+                "dado": {
+                    "tipo": "Any",
+                    "obrigatorio": False,
+                    "padrao": None,
+                    "descricao": (
+                        "Valor a ser tratado quando passado separadamente. Se informado, tem prioridade "
+                        "sobre instrucoes.get('dado')."
+                    ),
+                },
+            },
+            "chaves_de_controle_em_instrucoes": {
+                "dado": {
+                    "tipo": "str | list | dict | Any",
+                    "obrigatorio": False,
+                    "descricao": "Dado alvo caso não seja enviado pelo parâmetro posicional/nomeado `dado`.",
+                },
+                "tipo": {
+                    "tipo": "str | None",
+                    "obrigatorio": False,
+                    "valores_validos": ["string", "lista", "dict", None],
+                    "descricao": (
+                        "Força qual função interna será usada. Se omitido ou None, o tipo é inferido "
+                        "automaticamente a partir do valor via isinstance()."
+                    ),
+                },
+                "opcoes": {
+                    "tipo": "dict",
+                    "obrigatorio": False,
+                    "descricao": (
+                        "Subdicionário com as opções de transformação. Se ausente, o próprio dicionário "
+                        "`instrucoes` é lido como o conjunto de opções."
+                    ),
+                },
+            },
+            "retorno": "Retorna o dado transformado no tipo correspondente (ou o próprio valor se não houver regra).",
+            "excecoes": ["ValueError: se `instrucoes` não for dict nem string JSON válida."],
+        },
+        "_tratar_string": {
+            "descricao": (
+                "Função auxiliar interna para limpar e formatar strings sem alterar a string original "
+                "(strings são imutáveis em Python)."
+            ),
+            "parametros_funcao": {
+                "texto": {
+                    "tipo": "str",
+                    "obrigatorio": True,
+                    "descricao": "Texto de entrada. Se não for instância de str, retorna sem alteração.",
+                },
+                "opcoes": {
+                    "tipo": "dict",
+                    "obrigatorio": True,
+                    "descricao": "Dicionário de regras aplicáveis a strings.",
+                },
+            },
+            "parametros_opcoes": {
+                "limpar_pontas": {
+                    "tipo": "bool",
+                    "padrao": False,
+                    "descricao": "Se True, remove espaços em branco e quebras de linha nas extremidades com .strip().",
+                },
+                "substituir": {
+                    "tipo": "dict[str, str]",
+                    "padrao": None,
+                    "descricao": (
+                        "Mapeia {'trecho_antigo': 'trecho_novo'} e aplica .replace() em sequência "
+                        "para cada par."
+                    ),
+                },
+                "minusculas": {
+                    "tipo": "bool",
+                    "padrao": False,
+                    "descricao": "Se True, converte todo o texto para minúsculas com .lower().",
+                },
+                "maiusculas": {
+                    "tipo": "bool",
+                    "padrao": False,
+                    "descricao": (
+                        "Se True (e `minusculas` não tiver sido ativado antes no elif), converte todo o "
+                        "texto para maiúsculas com .upper()."
+                    ),
+                },
+            },
+            "retorno": "str tratada ou o valor original caso `texto` não seja str.",
+        },
+        "_tratar_lista": {
+            "descricao": (
+                "Função auxiliar interna para tratar listas: pode formatar itens como string, remover "
+                "vazios/None, eliminar duplicatas mantendo a ordem e fatiar com slice."
+            ),
+            "parametros_funcao": {
+                "itens": {
+                    "tipo": "list",
+                    "obrigatorio": True,
+                    "descricao": "Lista de entrada. Se não for instância de list, retorna sem alteração.",
+                },
+                "opcoes": {
+                    "tipo": "dict",
+                    "obrigatorio": True,
+                    "descricao": "Dicionário de regras aplicáveis a listas.",
+                },
+            },
+            "parametros_opcoes": {
+                "opcoes_item": {
+                    "tipo": "dict",
+                    "padrao": None,
+                    "descricao": (
+                        "Dicionário de opções aceitas por `_tratar_string` (ex: 'limpar_pontas', "
+                        "'substituir', 'minusculas', 'maiusculas') aplicado a cada item da lista."
+                    ),
+                },
+                "remover_vazios": {
+                    "tipo": "bool",
+                    "padrao": False,
+                    "descricao": (
+                        "Se True, remove elementos `None` e strings vazias ou compostas apenas por "
+                        "espaços em branco."
+                    ),
+                },
+                "remover_duplicados": {
+                    "tipo": "bool",
+                    "padrao": False,
+                    "descricao": (
+                        "Se True, remove itens repetidos preservando a ordem da primeira ocorrência."
+                    ),
+                },
+                "fatiar": {
+                    "tipo": "dict",
+                    "padrao": None,
+                    "subparametros": {
+                        "inicio": {
+                            "tipo": "int | None",
+                            "padrao": None,
+                            "descricao": "Índice inicial do slice `resultado[inicio:fim]`.",
+                        },
+                        "fim": {
+                            "tipo": "int | None",
+                            "padrao": None,
+                            "descricao": "Índice final (não inclusivo) do slice `resultado[inicio:fim]`.",
+                        },
+                    },
+                    "descricao": "Aplica fatiamento `resultado[inicio:fim]` na lista.",
+                },
+            },
+            "retorno": "Nova list tratada ou o valor original caso `itens` não seja list.",
+        },
+        "_tratar_dict": {
+            "descricao": (
+                "Função auxiliar interna para tratar dicionários: permite normalizar nomes de chaves, "
+                "preencher valores padrão para chaves ausentes ou None e aplicar regras recursivas "
+                "em campos específicos."
+            ),
+            "parametros_funcao": {
+                "dados": {
+                    "tipo": "dict",
+                    "obrigatorio": True,
+                    "descricao": "Dicionário de entrada. Se não for instância de dict, retorna sem alteração.",
+                },
+                "opcoes": {
+                    "tipo": "dict",
+                    "obrigatorio": True,
+                    "descricao": "Dicionário de regras aplicáveis a dicionários.",
+                },
+            },
+            "parametros_opcoes": {
+                "normalizar_chaves": {
+                    "tipo": "bool",
+                    "padrao": False,
+                    "descricao": (
+                        "Se True, transforma cada chave com str(chave).strip().replace('_', ' ').lower()."
+                    ),
+                },
+                "padroes": {
+                    "tipo": "dict[str, Any]",
+                    "padrao": None,
+                    "descricao": (
+                        "Dicionário {'chave': valor_padrao}. Define `valor_padrao` quando a chave não "
+                        "existe no dicionário ou seu valor atual é `None`."
+                    ),
+                },
+                "campos": {
+                    "tipo": "dict[str, dict | str]",
+                    "padrao": None,
+                    "descricao": (
+                        "Dicionário {'chave': instrucao_campo}. Se a chave existir no dicionário, chama "
+                        "`aplicar_tratamento(instrucao_campo, resultado[chave])` recursivamente."
+                    ),
+                },
+            },
+            "retorno": "Novo dict tratado ou o valor original caso `dados` não seja dict.",
+        },
+    }
+}
