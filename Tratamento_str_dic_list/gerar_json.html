@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gerador Visual de Instruções JSON — Tratador</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-hover: #0284c7;
+    --green: #10b981;
+    --input-bg: #0f172a;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background-color: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .container {
+    max-width: 1150px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 24px;
+  }
+  @media (max-width: 860px) {
+    .container { grid-template-columns: 1fr; }
+  }
+  header {
+    max-width: 1150px;
+    margin: 0 auto 20px auto;
+  }
+  header h1 { margin: 0 0 6px 0; font-size: 1.6rem; color: var(--accent); }
+  header p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+  }
+  .section-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin: 0 0 14px 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--card-border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 10px;
+    background: var(--input-bg);
+    border: 1px solid var(--card-border);
+    color: var(--muted);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s;
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #0f172a;
+    border-color: var(--accent);
+  }
+
+  .field-group { margin-bottom: 16px; }
+  label.block-label {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .help {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  input[type="text"], input[type="number"], textarea, select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--card-border);
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  textarea { resize: vertical; min-height: 70px; font-family: 'Consolas', monospace; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    background: var(--input-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    cursor: pointer;
+  }
+  .toggle-row:hover { border-color: var(--accent); }
+  .toggle-info strong { display: block; font-size: 0.92rem; }
+  .toggle-info span { font-size: 0.8rem; color: var(--muted); }
+  input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .kv-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .btn-small {
+    background: #334155;
+    color: var(--text);
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 0.82rem;
+  }
+  .btn-small:hover { background: #475569; }
+  .btn-danger { background: #7f1d1d; }
+  .btn-danger:hover { background: #991b1b; }
+
+  .hidden { display: none; }
+
+  pre {
+    background: #090d16;
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 16px;
+    overflow-x: auto;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.88rem;
+    color: #a5f3fc;
+    margin: 0 0 14px 0;
+  }
+  .preview-box {
+    background: #090d16;
+    border: 1px dashed var(--green);
+    border-radius: 8px;
+    padding: 14px;
+    font-family: 'Consolas', monospace;
+    font-size: 0.88rem;
+    color: #6ee7b7;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .btn-copy {
+    background: var(--accent);
+    color: #0f172a;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 0.82rem;
+  }
+  .btn-copy:hover { background: var(--accent-hover); color: #fff; }
+  .two-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🛠️ Montador Visual de JSON — <code>aplicar_tratamento()</code></h1>
+  <p>Marque as opções como <strong>True/False</strong>, preencha um dado de exemplo e veja tanto o <strong>JSON pronto</strong> quanto o <strong>resultado simulado</strong> na hora.</p>
+</header>
+
+<div class="container">
+  <!-- COLUNA ESQUERDA: CONTROLES -->
+  <div class="card">
+    <div class="section-title">1. Escolha o tipo de dado que você quer tratar</div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="mudarTipo('string', this)">📝 Texto (string)</button>
+      <button class="tab-btn" onclick="mudarTipo('lista', this)">📋 Lista (list)</button>
+      <button class="tab-btn" onclick="mudarTipo('dict', this)">🗂️ Dicionário (dict)</button>
+    </div>
+
+    <div class="field-group">
+      <label class="toggle-row" style="margin-bottom:8px;">
+        <div class="toggle-info">
+          <strong>Incluir o <code>dado</code> dentro do JSON?</strong>
+          <span>Se desmarcar, gera só as regras (útil quando você passa <code>aplicar_tratamento(json, dado)</code>)</span>
+        </div>
+        <input type="checkbox" id="incluirDado" checked onchange="atualizarTudo()">
+      </label>
+
+      <label class="toggle-row" style="margin-bottom:12px;">
+        <div class="toggle-info">
+          <strong>Forçar chave <code>"tipo"</code> explicitamente?</strong>
+          <span>Opcional: o Python já descobre sozinho pelo tipo do dado</span>
+        </div>
+        <input type="checkbox" id="incluirTipo" checked onchange="atualizarTudo()">
+      </label>
+
+      <div id="boxDadoExemplo">
+        <label class="block-label" id="labelDadoExemplo">Dado de exemplo:</label>
+        <textarea id="inputDado" oninput="atualizarTudo()">   Olá_Mundo_Python!!   </textarea>
+      </div>
+    </div>
+
+    <!-- OPÇÕES STRING -->
+    <div id="painel-string">
+      <div class="section-title">2. Regras para Texto (<code>_tratar_string</code>)</div>
+
+      <label class="toggle-row">
+        <div class="toggle-info">
+          <strong>limpar_pontas</strong>
+          <span>Remove espaços e quebras de linha no começo e no fim (<code>.strip()</code>)</span>
+        </div>
+        <input type="checkbox" id="str_limpar_pontas" checked onchange="atualizarTudo()">
+      </label>
+
+      <label class="toggle-row">
+        <div class="toggle-info">
+          <strong>minusculas</strong>
+          <span>Converte tudo para letras minúsculas (<code>.lower()</code>)</span>
+        </div>
+        <input type="checkbox" id="str_minusculas" onchange="toggleCase('minusculas')">
+      </label>
+
+      <label class="toggle-row">
+        <div class="toggle-info">
+          <strong>maiusculas</strong>
+          <span>Converte tudo para letras MAIÚSCULAS (só roda se <code>minusculas</code> for False)</span>
+        </div>
+        <input type="checkbox" id="str_maiusculas" onchange="toggleCase('maiusculas')">
+      </label>
+
+      <div class="field-group" style="margin-top:14px;">
+        <label class="block-label">substituir <span style="font-weight:400; color:var(--muted);">(opcional: troca trechos)</span></label>
+        <div id="str-substituicoes"></div>
+        <button type="button" class="btn-small" onclick="addKV('str-substituicoes', '_', ' ')">+ Adicionar troca de texto</button>
+      </div>
+    </div>
+
+    <!-- OPÇÕES LISTA -->
+    <div id="painel-lista" class="hidden">
+      <div class="section-title">2. Regras para Lista (<code>_tratar_lista</code>)</div>
+
+      <label class="toggle-row">
+        <div class="toggle-info">
+          <strong>remover_vazios</strong>
+          <span>Apaga itens <code>null/None</code> e textos vazios ou só com espaços</span>
+        </div>
+        <input type="checkbox" id="lst_remover_vazios" checked onchange="atualizarTudo()">
+      </label>
+
+      <label class="toggle-row">
+        <div class="toggle-info">
+          <strong>remover_duplicados</strong>
+          <span>Remove itens repetidos mantendo a ordem em que apareceram</span>
+        </div>
+        <input type="checkbox" id="lst_remover_duplicados" checked onchange="atualizarTudo()">
+      </label>
+
+      <div class="field-group" style="margin-top:14px;">
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <strong>opcoes_item (limpar cada texto dentro da lista)</strong>
+            <span>Aplica regras de string em cada item da lista</span>
+          </div>
+          <input type="checkbox" id="lst_usar_opcoes_item" checked onchange="toggleSub('box_opcoes_item', this.checked)">
+        </label>
+        <div id="box_opcoes_item" style="padding-left:14px; border-left:2px solid var(--accent); margin-bottom:12px;">
+          <label class="toggle-row">
+            <div class="toggle-info"><strong>limpar_pontas (nos itens)</strong></div>
+            <input type="checkbox" id="lst_item_limpar" checked onchange="atualizarTudo()">
+          </label>
+          <label class="toggle-row">
+            <div class="toggle-info"><strong>minusculas (nos itens)</strong></div>
+            <input type="checkbox" id="lst_item_min" onchange="toggleListCase('min')">
+          </label>
+          <label class="toggle-row">
+            <div class="toggle-info"><strong>maiusculas (nos itens)</strong></div>
+            <input type="checkbox" id="lst_item_mai" onchange="toggleListCase('mai')">
+          </label>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <strong>fatiar (slice da lista)</strong>
+            <span>Corta a lista do índice <code>inicio</code> até <code>fim</code></span>
+          </div>
+          <input type="checkbox" id="lst_usar_fatiar" onchange="toggleSub('box_fatiar', this.checked)">
+        </label>
+        <div id="box_fatiar" class="hidden two-cols" style="padding-left:14px; border-left:2px solid var(--accent);">
+          <div>
+            <label class="help">inicio (ex: 0)</label>
+            <input type="number" id="lst_fatiar_inicio" placeholder="null" oninput="atualizarTudo()">
+          </div>
+          <div>
+            <label class="help">fim (ex: 3)</label>
+            <input type="number" id="lst_fatiar_fim" placeholder="null" oninput="atualizarTudo()">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPÇÕES DICT -->
+    <div id="painel-dict" class="hidden">
+      <div class="section-title">2. Regras para Dicionário (<code>_tratar_dict</code>)</div>
+
+      <label class="toggle-row">
+        <div class="toggle-info">
+          <strong>normalizar_chaves</strong>
+          <span>Tira espaços das pontas, troca <code>_</code> por espaço e deixa chaves em minúsculas</span>
+        </div>
+        <input type="checkbox" id="dct_normalizar_chaves" checked onchange="atualizarTudo()">
+      </label>
+
+      <div class="field-group" style="margin-top:14px;">
+        <label class="block-label">padroes <span style="font-weight:400; color:var(--muted);">(preenche se a chave faltar ou for null)</span></label>
+        <div id="dct-padroes"></div>
+        <button type="button" class="btn-small" onclick="addKV('dct-padroes', 'status', 'ativo')">+ Adicionar valor padrão</button>
+      </div>
+
+      <div class="field-group" style="margin-top:14px;">
+        <label class="block-label">campos <span style="font-weight:400; color:var(--muted);">(aplica limpeza em um campo específico)</span></label>
+        <div class="two-cols">
+          <div>
+            <label class="help">Nome da chave alvo (após normalizar, se ativo)</label>
+            <input type="text" id="dct_campo_nome" value="nome" oninput="atualizarTudo()">
+          </div>
+          <div>
+            <label class="help">Ação no campo</label>
+            <select id="dct_campo_acao" onchange="atualizarTudo()">
+              <option value="">(Nenhuma)</option>
+              <option value="limpar_min" selected>Limpar pontas + minúsculas</option>
+              <option value="limpar_mai">Limpar pontas + MAIÚSCULAS</option>
+              <option value="so_limpar">Só limpar pontas</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COLUNA DIREITA: SAÍDA JSON + SIMULAÇÃO -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div class="card">
+      <div class="section-title">
+        <span>3. JSON Gerado (copie e cole no Python)</span>
+        <button class="btn-copy" onclick="copiarJSON()">Copiar JSON</button>
+      </div>
+      <pre id="saidaJson"></pre>
+
+      <div class="section-title" style="margin-top:16px;">
+        <span>4. Como chamar no seu código Python</span>
+      </div>
+      <pre id="saidaPython" style="color:#fde68a; margin-bottom:0;"></pre>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span>5. Simulação ao vivo do resultado</span>
+      </div>
+      <span class="help">É exatamente isso que <code>aplicar_tratamento()</code> vai devolver com as opções acima:</span>
+      <div class="preview-box" id="saidaPreview"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let tipoAtual = 'string';
+
+const exemplosPadrao = {
+  string: '   Olá_Mundo_Python!!   ',
+  lista: '["  ana ", "BOB", "", null, "ana", "  carlos  "]',
+  dict: '{"  Nome_Usuario ": "  JOÃO SILVA  ", "idade": null}'
+};
+
+function mudarTipo(tipo, btn) {
+  tipoAtual = tipo;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  ['string', 'lista', 'dict'].forEach(t => {
+    document.getElementById('painel-' + t).classList.toggle('hidden', t !== tipo);
+  });
+
+  document.getElementById('inputDado').value = exemplosPadrao[tipo];
+  atualizarTudo();
+}
+
+function toggleCase(qual) {
+  if (qual === 'minusculas' && document.getElementById('str_minusculas').checked) {
+    document.getElementById('str_maiusculas').checked = false;
+  }
+  if (qual === 'maiusculas' && document.getElementById('str_maiusculas').checked) {
+    document.getElementById('str_minusculas').checked = false;
+  }
+  atualizarTudo();
+}
+
+function toggleListCase(qual) {
+  if (qual === 'min' && document.getElementById('lst_item_min').checked) {
+    document.getElementById('lst_item_mai').checked = false;
+  }
+  if (qual === 'mai' && document.getElementById('lst_item_mai').checked) {
+    document.getElementById('lst_item_min').checked = false;
+  }
+  atualizarTudo();
+}
+
+function toggleSub(id, show) {
+  document.getElementById(id).classList.toggle('hidden', !show);
+  atualizarTudo();
+}
+
+function addKV(containerId, k = '', v = '') {
+  const container = document.getElementById(containerId);
+  const row = document.createElement('div');
+  row.className = 'kv-row';
+  row.innerHTML = `
+    <input type="text" placeholder="Chave / antigo" value="${k}" oninput="atualizarTudo()">
+    <input type="text" placeholder="Valor / novo" value="${v}" oninput="atualizarTudo()">
+    <button type="button" class="btn-small btn-danger" onclick="this.parentElement.remove(); atualizarTudo()">✕</button>
+  `;
+  container.appendChild(row);
+  atualizarTudo();
+}
+
+function lerKV(containerId) {
+  const rows = document.querySelectorAll(`#${containerId} .kv-row`);
+  const obj = {};
+  let temAlgo = false;
+  rows.forEach(r => {
+    const inputs = r.querySelectorAll('input');
+    const k = inputs[0].value;
+    const v = inputs[1].value;
+    if (k !== '') {
+      obj[k] = v;
+      temAlgo = true;
+    }
+  });
+  return temAlgo ? obj : null;
+}
+
+function obterDadoParseado() {
+  const raw = document.getElementById('inputDado').value;
+  if (tipoAtual === 'string') return raw;
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}
+
+function simularString(texto, op) {
+  if (typeof texto !== 'string') return texto;
+  let res = texto;
+  if (op.limpar_pontas) res = res.trim();
+  if (op.substituir) {
+    for (const [ant, nov] of Object.entries(op.substituir)) {
+      res = res.split(ant).join(nov);
+    }
+  }
+  if (op.minusculas) res = res.toLowerCase();
+  else if (op.maiusculas) res = res.toUpperCase();
+  return res;
+}
+
+function simularTratamento(opcoes, dado) {
+  if (dado === null && tipoAtual !== 'string') {
+    return '⚠️ JSON inválido no campo "Dado de exemplo".';
+  }
+  if (tipoAtual === 'string') {
+    return JSON.stringify(simularString(dado, opcoes));
+  }
+  if (tipoAtual === 'lista') {
+    if (!Array.isArray(dado)) return '⚠️ O dado precisa ser uma lista JSON, ex: ["a", "b"]';
+    let res = [...dado];
+    if (opcoes.opcoes_item) {
+      res = res.map(item => simularString(item, opcoes.opcoes_item));
+    }
+    if (opcoes.remover_vazios) {
+      res = res.filter(item => item !== null && !(typeof item === 'string' && item.trim() === ''));
+    }
+    if (opcoes.remover_duplicados) {
+      res = res.filter((item, idx) => res.indexOf(item) === idx);
+    }
+    if (opcoes.fatiar) {
+      const ini = opcoes.fatiar.inicio ?? 0;
+      const fim = opcoes.fatiar.fim ?? undefined;
+      res = res.slice(ini, fim);
+    }
+    return JSON.stringify(res, null, 2);
+  }
+  if (tipoAtual === 'dict') {
+    if (typeof dado !== 'object' || Array.isArray(dado) || dado === null) {
+      return '⚠️ O dado precisa ser um objeto JSON, ex: {"nome": "Ana"}';
+    }
+    let res = { ...dado };
+    if (opcoes.normalizar_chaves) {
+      const novo = {};
+      for (const [k, v] of Object.entries(res)) {
+        const kLimpa = String(k).trim().replace(/_/g, ' ').toLowerCase();
+        novo[kLimpa] = v;
+      }
+      res = novo;
+    }
+    if (opcoes.padroes) {
+      for (const [k, vPadrao] of Object.entries(opcoes.padroes)) {
+        if (!(k in res) || res[k] === null) {
+          res[k] = vPadrao;
+        }
+      }
+    }
+    if (opcoes.campos) {
+      for (const [k, instCampo] of Object.entries(opcoes.campos)) {
+        if (k in res) {
+          res[k] = simularString(res[k], instCampo);
+        }
+      }
+    }
+    return JSON.stringify(res, null, 2);
+  }
+}
+
+function atualizarTudo() {
+  const incluirDado = document.getElementById('incluirDado').checked;
+  const incluirTipo = document.getElementById('incluirTipo').checked;
+  document.getElementById('boxDadoExemplo').classList.toggle('hidden', !incluirDado);
+
+  let opcoes = {};
+
+  if (tipoAtual === 'string') {
+    opcoes.limpar_pontas = document.getElementById('str_limpar_pontas').checked;
+    const subs = lerKV('str-substituicoes');
+    if (subs) opcoes.substituir = subs;
+    opcoes.minusculas = document.getElementById('str_minusculas').checked;
+    opcoes.maiusculas = document.getElementById('str_maiusculas').checked;
+  }
+
+  if (tipoAtual === 'lista') {
+    if (document.getElementById('lst_usar_opcoes_item').checked) {
+      opcoes.opcoes_item = {
+        limpar_pontas: document.getElementById('lst_item_limpar').checked,
+        minusculas: document.getElementById('lst_item_min').checked,
+        maiusculas: document.getElementById('lst_item_mai').checked
+      };
+    }
+    opcoes.remover_vazios = document.getElementById('lst_remover_vazios').checked;
+    opcoes.remover_duplicados = document.getElementById('lst_remover_duplicados').checked;
+
+    if (document.getElementById('lst_usar_fatiar').checked) {
+      const iniVal = document.getElementById('lst_fatiar_inicio').value;
+      const fimVal = document.getElementById('lst_fatiar_fim').value;
+      opcoes.fatiar = {
+        inicio: iniVal === '' ? null : Number(iniVal),
+        fim: fimVal === '' ? null : Number(fimVal)
+      };
+    }
+  }
+
+  if (tipoAtual === 'dict') {
+    opcoes.normalizar_chaves = document.getElementById('dct_normalizar_chaves').checked;
+    const padroes = lerKV('dct-padroes');
+    if (padroes) opcoes.padroes = padroes;
+
+    const campoNome = document.getElementById('dct_campo_nome').value.trim();
+    const campoAcao = document.getElementById('dct_campo_acao').value;
+    if (campoNome && campoAcao) {
+      opcoes.campos = {};
+      if (campoAcao === 'limpar_min') opcoes.campos[campoNome] = { limpar_pontas: true, minusculas: true };
+      if (campoAcao === 'limpar_mai') opcoes.campos[campoNome] = { limpar_pontas: true, maiusculas: true };
+      if (campoAcao === 'so_limpar') opcoes.campos[campoNome] = { limpar_pontas: true };
+    }
+  }
+
+  const payload = {};
+  if (incluirTipo) payload.tipo = tipoAtual;
+  const dadoParseado = obterDadoParseado();
+  if (incluirDado) {
+    payload.dado = dadoParseado !== null ? dadoParseado : document.getElementById('inputDado').value;
+  }
+  payload.opcoes = opcoes;
+
+  const jsonStr = JSON.stringify(payload, null, 2);
+  document.getElementById('saidaJson').textContent = jsonStr;
+
+  if (incluirDado) {
+    document.getElementById('saidaPython').textContent =
+`regras_json = '''${jsonStr}'''
+resultado = aplicar_tratamento(regras_json)
+print(resultado)`;
+  } else {
+    document.getElementById('saidaPython').textContent =
+`regras_json = '''${jsonStr}'''
+meu_dado = ${JSON.stringify(dadoParseado)}
+resultado = aplicar_tratamento(regras_json, meu_dado)
+print(resultado)`;
+  }
+
+  document.getElementById('saidaPreview').textContent = simularTratamento(opcoes, dadoParseado);
+}
+
+function copiarJSON() {
+  const texto = document.getElementById('saidaJson').textContent;
+  navigator.clipboard.writeText(texto);
+  const btn = document.querySelector('.btn-copy');
+  btn.textContent = 'Copiado!';
+  setTimeout(() => btn.textContent = 'Copiar JSON', 1500);
+}
+
+// Inicializa com um exemplo de substituição e padrão
+addKV('str-substituicoes', '_', ' ');
+addKV('dct-padroes', 'status', 'ativo');
+atualizarTudo();
+</script>
+
+</body>
+</html>
